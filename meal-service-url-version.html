@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>QR Meal Service</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .container {
+            max-width: 100%;
+            padding: 0;
+            padding-bottom: 80px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: max(env(safe-area-inset-top), 20px) 20px 20px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 13px;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 8px;
+            padding: 15px;
+            background: white;
+            position: sticky;
+            top: 72px;
+            z-index: 99;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .mode-btn {
+            flex: 1;
+            min-width: 100px;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #f0f0f0;
+            color: #667eea;
+            white-space: nowrap;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+            transform: scale(1.02);
+        }
+
+        .mode-btn:active {
+            transform: scale(0.98);
+        }
+
+        .view {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin: 0 0 15px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            margin-bottom: 15px;
+            color: #667eea;
+            font-size: 20px;
+        }
+
+        .table-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .table-btn {
+            aspect-ratio: 1;
+            border: 3px solid #e0e0e0;
+            border-radius: 16px;
+            background: white;
+            font-size: 20px;
+            font-weight: 700;
+            color: #667eea;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .table-btn:active {
+            transform: scale(0.95);
+            background: #f8f9ff;
+            border-color: #667eea;
+        }
+
+        .table-btn-number {
+            font-size: 28px;
+        }
+
+        .table-btn-label {
+            font-size: 11px;
+            color: #999;
+            font-weight: 600;
+        }
+
+        .menu-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid #f0f0f0;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .menu-item:active {
+            background: #f8f9ff;
+            border-color: #667eea;
+        }
+
+        .menu-item-info {
+            flex: 1;
+            min-width: 0;
+            padding-right: 15px;
+        }
+
+        .menu-item-name {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .menu-item-description {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 5px;
+            line-height: 1.3;
+        }
+
+        .menu-item-price {
+            color: #667eea;
+            font-weight: 700;
+            font-size: 17px;
+        }
+
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .qty-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .qty-btn:active {
+            background: #5568d3;
+            transform: scale(0.9);
+        }
+
+        .qty-btn:disabled {
+            background: #ccc;
+            transform: scale(1);
+        }
+
+        .qty-display {
+            font-weight: 700;
+            font-size: 18px;
+            min-width: 35px;
+            text-align: center;
+        }
+
+        .cart-summary {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 15px;
+            padding-bottom: max(env(safe-area-inset-bottom), 15px);
+            border-top: 2px solid #667eea;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.15);
+            z-index: 90;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .cart-items {
+            margin-bottom: 12px;
+            max-height: 25vh;
+            overflow-y: auto;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 20px;
+            font-weight: 700;
+            margin: 12px 0;
+            color: #667eea;
+            padding: 10px 0;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+            font-size: 15px;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .order-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 0 15px 15px 15px;
+            border-left: 5px solid #667eea;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .order-card.pending {
+            border-left-color: #ed8936;
+        }
+
+        .order-card.preparing {
+            border-left-color: #4299e1;
+        }
+
+        .order-card.ready {
+            border-left-color: #48bb78;
+        }
+
+        .order-card.completed {
+            border-left-color: #9ca3af;
+        }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .order-number {
+            font-size: 18px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .order-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-pending {
+            background: #feebc8;
+            color: #c05621;
+        }
+
+        .status-preparing {
+            background: #bee3f8;
+            color: #2c5282;
+        }
+
+        .status-ready {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-completed {
+            background: #e5e7eb;
+            color: #4b5563;
+        }
+
+        .order-info {
+            margin-bottom: 10px;
+            color: #666;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .order-items {
+            margin: 12px 0;
+        }
+
+        .order-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        .order-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .order-actions button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 15px;
+        }
+
+        .order-actions button:active {
+            transform: scale(0.98);
+        }
+
+        .success-message {
+            background: #c6f6d5;
+            color: #22543d;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            padding: 15px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .table-info {
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #f8f9ff;
+            border-radius: 10px;
+            border: 2px solid #667eea;
+            font-size: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 15px;
+            opacity: 0.3;
+        }
+
+        .instruction-box {
+            background: #f8f9ff;
+            border: 2px solid #667eea;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .instruction-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .instruction-box p {
+            color: #666;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .table-count-selector {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .table-count-selector button {
+            width: 50px;
+            height: 50px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .table-count-selector button:active {
+            transform: scale(0.9);
+        }
+
+        .table-count-display {
+            font-size: 32px;
+            font-weight: 700;
+            color: #667eea;
+            min-width: 80px;
+            text-align: center;
+        }
+
+        /* iOS specific fixes */
+        @supports (-webkit-touch-callout: none) {
+            .header {
+                padding-top: max(env(safe-area-inset-top), 20px);
+            }
+            
+            .cart-summary {
+                padding-bottom: max(env(safe-area-inset-bottom), 15px);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        .cart-items, .order-actions {
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media screen and (max-width: 768px) {
+            input[type="text"],
+            input[type="number"],
+            select {
+                font-size: 16px;
+            }
+        }
+
+        .fade-enter {
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .qr-code-container {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .qr-code-container canvas {
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍽️ QR Meal Service</h1>
+            <p>Tap. Order. Enjoy.</p>
+        </div>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" onclick="switchMode('diner')">👤 Diner</button>
+            <button class="mode-btn" onclick="switchMode('kitchen')">👨‍🍳 Kitchen</button>
+            <button class="mode-btn" onclick="switchMode('admin')">⚙️ Admin</button>
+        </div>
+
+        <!-- DINER VIEW -->
+        <div id="diner-view" class="view active">
+            <div id="table-selection" class="card">
+                <h2>Select Your Table</h2>
+                <div class="instruction-box">
+                    <h3>👋 Welcome!</h3>
+                    <p>Tap your table number below to view the menu and place your order.</p>
+                </div>
+                <div class="table-grid" id="table-grid"></div>
+            </div>
+
+            <div id="menu-section" style="display: none;">
+                <div class="card">
+                    <div class="table-info">
+                        <div>
+                            <strong>📍 Table:</strong> <span id="current-table"></span>
+                        </div>
+                        <button class="btn-secondary" style="padding: 8px 16px; border-radius: 8px; font-size: 14px;" onclick="changeTable()">
+                            Change Table
+                        </button>
+                    </div>
+                    <h2>Menu</h2>
+                    <div id="menu-items"></div>
+                </div>
+            </div>
+
+            <div class="cart-summary" id="cart-section" style="display: none;">
+                <h3 style="margin-bottom: 12px; font-size: 18px;">Your Order</h3>
+                <div class="cart-items" id="cart-items"></div>
+                <div class="cart-total">
+                    <span>Total:</span>
+                    <span id="cart-total">$0.00</span>
+                </div>
+                <div class="input-group">
+                    <label>Your Name (Optional)</label>
+                    <input type="text" id="customer-name" placeholder="Enter your name">
+                </div>
+                <button class="btn btn-primary" onclick="submitOrder()">
+                    Place Order
+                </button>
+            </div>
+
+            <div id="order-confirmation" style="display: none;">
+                <div class="card">
+                    <div class="success-message">
+                        ✅ Order Submitted!<br><br>
+                        Order #<span id="confirmation-order-number"></span>
+                    </div>
+                    <p style="text-align: center; margin-bottom: 20px; padding: 0 10px; color: #666; line-height: 1.6;">
+                        Your order is being prepared. We'll have it ready soon!
+                    </p>
+                    <button class="btn btn-primary" onclick="resetDinerView()">
+                        Place Another Order
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- KITCHEN VIEW -->
+        <div id="kitchen-view" class="view">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="pending-count">0</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="preparing-count">0</div>
+                    <div class="stat-label">Preparing</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="ready-count">0</div>
+                    <div class="stat-label">Ready</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="completed-count">0</div>
+                    <div class="stat-label">Completed</div>
+                </div>
+            </div>
+
+            <div id="kitchen-orders"></div>
+        </div>
+
+        <!-- ADMIN VIEW -->
+        <div id="admin-view" class="view">
+            <div class="card">
+                <h2>Restaurant Setup</h2>
+                <div class="input-group">
+                    <label>Number of Tables</label>
+                    <div class="table-count-selector">
+                        <button onclick="adjustTableCount(-5)">-5</button>
+                        <button onclick="adjustTableCount(-1)">-</button>
+                        <div class="table-count-display" id="table-count-display">20</div>
+                        <button onclick="adjustTableCount(1)">+</button>
+                        <button onclick="adjustTableCount(5)">+5</button>
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="saveTableCount()">Save Table Configuration</button>
+                <p style="margin-top: 10px; color: #666; font-size: 14px; text-align: center;">
+                    Diners will see tables 1 through <span id="table-count-preview">20</span>
+                </p>
+            </div>
+
+            <div class="card">
+                <h2>Menu Management</h2>
+                <div class="input-group">
+                    <label>Item Name</label>
+                    <input type="text" id="item-name" placeholder="e.g., Margherita Pizza">
+                </div>
+                <div class="input-group">
+                    <label>Description</label>
+                    <input type="text" id="item-description" placeholder="e.g., Fresh mozzarella, basil">
+                </div>
+                <div class="input-group">
+                    <label>Price ($)</label>
+                    <input type="number" id="item-price" step="0.01" placeholder="12.99">
+                </div>
+                <button class="btn btn-primary" onclick="addMenuItem()">Add Menu Item</button>
+            </div>
+
+            <div class="card">
+                <h2>Current Menu</h2>
+                <div id="admin-menu-list"></div>
+            </div>
+
+            <div class="card">
+                <h2>Share App URL</h2>
+                <div class="instruction-box">
+                    <h3>📱 For Diners</h3>
+                    <p>Share this URL with your customers:</p>
+                    <div style="background: white; padding: 12px; border-radius: 8px; margin: 10px 0; word-break: break-all; font-family: monospace; font-size: 14px; border: 2px solid #667eea;">
+                        <span id="app-url">Loading...</span>
+                    </div>
+                    <button class="btn btn-secondary" onclick="copyURL()" style="margin-top: 10px;">
+                        📋 Copy URL
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        // Application State
+        let currentMode = 'diner';
+        let currentTable = null;
+        let cart = [];
+        let orders = [];
+        let tableCount = 20; // Default number of tables
+        let menuItems = [
+            { id: 1, name: "Margherita Pizza", description: "Fresh mozzarella, basil, tomato sauce", price: 12.99 },
+            { id: 2, name: "Caesar Salad", description: "Romaine lettuce, parmesan, croutons", price: 8.99 },
+            { id: 3, name: "Grilled Salmon", description: "Atlantic salmon with vegetables", price: 18.99 },
+            { id: 4, name: "Beef Burger", description: "Angus beef, lettuce, tomato, fries", price: 14.99 },
+            { id: 5, name: "Pasta Carbonara", description: "Spaghetti, bacon, eggs, parmesan", price: 13.99 },
+            { id: 6, name: "Chicken Wings", description: "8 pieces with choice of sauce", price: 10.99 },
+            { id: 7, name: "Chocolate Lava Cake", description: "Warm cake with vanilla ice cream", price: 7.99 },
+            { id: 8, name: "Iced Tea", description: "Freshly brewed", price: 2.99 }
+        ];
+
+        let orderCounter = 1000;
+        let kitchenInterval;
+
+        // Load data from localStorage
+        function loadData() {
+            try {
+                const savedOrders = localStorage.getItem('mealServiceOrders');
+                const savedMenu = localStorage.getItem('mealServiceMenu');
+                const savedCounter = localStorage.getItem('mealServiceCounter');
+                const savedTableCount = localStorage.getItem('mealServiceTableCount');
+                
+                if (savedOrders) orders = JSON.parse(savedOrders);
+                if (savedMenu) menuItems = JSON.parse(savedMenu);
+                if (savedCounter) orderCounter = parseInt(savedCounter);
+                if (savedTableCount) tableCount = parseInt(savedTableCount);
+            } catch (e) {
+                console.error('Error loading data:', e);
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem('mealServiceOrders', JSON.stringify(orders));
+                localStorage.setItem('mealServiceMenu', JSON.stringify(menuItems));
+                localStorage.setItem('mealServiceCounter', orderCounter.toString());
+                localStorage.setItem('mealServiceTableCount', tableCount.toString());
+            } catch (e) {
+                console.error('Error saving data:', e);
+            }
+        }
+
+        // Initialize
+        loadData();
+        renderTableGrid();
+
+        // Mode Switching
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // Update buttons
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update views
+            document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
+            document.getElementById(`${mode}-view`).classList.add('active');
+            
+            if (mode === 'kitchen') {
+                updateKitchenView();
+                startKitchenPolling();
+            } else {
+                stopKitchenPolling();
+            }
+            
+            if (mode === 'admin') {
+                updateAdminMenuList();
+                updateAdminDisplay();
+                displayAppURL();
+            }
+            
+            if (mode === 'diner' && !currentTable) {
+                renderTableGrid();
+            }
+        }
+
+        // Table Selection
+        function renderTableGrid() {
+            const tableGrid = document.getElementById('table-grid');
+            tableGrid.innerHTML = '';
+            
+            for (let i = 1; i <= tableCount; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'table-btn';
+                btn.innerHTML = `
+                    <div class="table-btn-number">${i}</div>
+                    <div class="table-btn-label">TABLE</div>
+                `;
+                btn.onclick = () => selectTable(i);
+                tableGrid.appendChild(btn);
+            }
+        }
+
+        function selectTable(tableNumber) {
+            currentTable = tableNumber;
+            document.getElementById('table-selection').style.display = 'none';
+            document.getElementById('menu-section').style.display = 'block';
+            document.getElementById('current-table').textContent = tableNumber;
+            renderMenu();
+            window.scrollTo(0, 0);
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+        }
+
+        function changeTable() {
+            currentTable = null;
+            cart = [];
+            document.getElementById('menu-section').style.display = 'none';
+            document.getElementById('cart-section').style.display = 'none';
+            document.getElementById('table-selection').style.display = 'block';
+            window.scrollTo(0, 0);
+        }
+
+        // Menu Rendering
+        function renderMenu() {
+            const menuContainer = document.getElementById('menu-items');
+            menuContainer.innerHTML = menuItems.map(item => `
+                <div class="menu-item fade-enter">
+                    <div class="menu-item-info">
+                        <div class="menu-item-name">${item.name}</div>
+                        <div class="menu-item-description">${item.description}</div>
+                        <div class="menu-item-price">$${item.price.toFixed(2)}</div>
+                    </div>
+                    <div class="quantity-controls">
+                        <button class="qty-btn" onclick="updateQuantity(${item.id}, -1)">−</button>
+                        <span class="qty-display" id="qty-${item.id}">0</span>
+                        <button class="qty-btn" onclick="updateQuantity(${item.id}, 1)">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateQuantity(itemId, change) {
+            const item = menuItems.find(i => i.id === itemId);
+            const cartItem = cart.find(i => i.id === itemId);
+            
+            if (cartItem) {
+                cartItem.quantity += change;
+                if (cartItem.quantity <= 0) {
+                    cart = cart.filter(i => i.id !== itemId);
+                }
+            } else if (change > 0) {
+                cart.push({ ...item, quantity: 1 });
+            }
+            
+            updateCartDisplay();
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(10);
+            }
+        }
+
+        function updateCartDisplay() {
+            const qtyDisplays = document.querySelectorAll('.qty-display');
+            qtyDisplays.forEach(display => {
+                const itemId = parseInt(display.id.replace('qty-', ''));
+                const cartItem = cart.find(i => i.id === itemId);
+                display.textContent = cartItem ? cartItem.quantity : 0;
+            });
+            
+            const cartSection = document.getElementById('cart-section');
+            const cartItemsContainer = document.getElementById('cart-items');
+            const cartTotalElement = document.getElementById('cart-total');
+            
+            if (cart.length === 0) {
+                cartSection.style.display = 'none';
+                return;
+            }
+            
+            cartSection.style.display = 'block';
+            
+            cartItemsContainer.innerHTML = cart.map(item => `
+                <div class="cart-item">
+                    <span><strong>${item.quantity}x</strong> ${item.name}</span>
+                    <span>$${(item.price * item.quantity).toFixed(2)}</span>
+                </div>
+            `).join('');
+            
+            const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            cartTotalElement.textContent = `$${total.toFixed(2)}`;
+        }
+
+        function submitOrder() {
+            if (cart.length === 0) return;
+            
+            const order = {
+                id: orderCounter++,
+                table: currentTable,
+                items: [...cart],
+                customerName: document.getElementById('customer-name').value || 'Guest',
+                status: 'pending',
+                timestamp: new Date().toISOString(),
+                total: cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+            };
+            
+            orders.push(order);
+            saveData();
+            
+            document.getElementById('confirmation-order-number').textContent = order.id;
+            document.getElementById('menu-section').style.display = 'none';
+            document.getElementById('cart-section').style.display = 'none';
+            document.getElementById('order-confirmation').style.display = 'block';
+            
+            cart = [];
+            window.scrollTo(0, 0);
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate([50, 100, 50]);
+            }
+        }
+
+        function resetDinerView() {
+            currentTable = null;
+            cart = [];
+            document.getElementById('order-confirmation').style.display = 'none';
+            document.getElementById('table-selection').style.display = 'block';
+            document.getElementById('customer-name').value = '';
+            window.scrollTo(0, 0);
+            renderTableGrid();
+        }
+
+        // Kitchen View
+        function startKitchenPolling() {
+            updateKitchenView();
+            kitchenInterval = setInterval(updateKitchenView, 5000);
+        }
+
+        function stopKitchenPolling() {
+            if (kitchenInterval) {
+                clearInterval(kitchenInterval);
+            }
+        }
+
+        function updateKitchenView() {
+            loadData();
+            
+            const activeOrders = orders.filter(o => o.status !== 'completed');
+            const pendingOrders = orders.filter(o => o.status === 'pending');
+            const preparingOrders = orders.filter(o => o.status === 'preparing');
+            const readyOrders = orders.filter(o => o.status === 'ready');
+            const completedToday = orders.filter(o => {
+                const orderDate = new Date(o.timestamp);
+                const today = new Date();
+                return o.status === 'completed' && 
+                       orderDate.toDateString() === today.toDateString();
+            });
+            
+            document.getElementById('pending-count').textContent = pendingOrders.length;
+            document.getElementById('preparing-count').textContent = preparingOrders.length;
+            document.getElementById('ready-count').textContent = readyOrders.length;
+            document.getElementById('completed-count').textContent = completedToday.length;
+            
+            const kitchenOrdersContainer = document.getElementById('kitchen-orders');
+            
+            if (activeOrders.length === 0) {
+                kitchenOrdersContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">😴</div>
+                        <p>No active orders</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            kitchenOrdersContainer.innerHTML = activeOrders.map(order => `
+                <div class="order-card ${order.status}">
+                    <div class="order-header">
+                        <div class="order-number">Order #${order.id}</div>
+                        <div class="order-status status-${order.status}">${order.status}</div>
+                    </div>
+                    <div class="order-info">
+                        📍 <strong>Table ${order.table}</strong><br>
+                        👤 ${order.customerName}<br>
+                        🕐 ${new Date(order.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                    </div>
+                    <div class="order-items">
+                        ${order.items.map(item => `
+                            <div class="order-item">
+                                <strong>${item.quantity}x</strong> ${item.name}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div style="margin-top: 12px; font-weight: 700; color: #667eea; font-size: 17px;">
+                        Total: $${order.total.toFixed(2)}
+                    </div>
+                    <div class="order-actions">
+                        ${order.status === 'pending' ? `
+                            <button style="background: #4299e1; color: white;" onclick="updateOrderStatus(${order.id}, 'preparing')">
+                                🍳 Start Preparing
+                            </button>
+                        ` : ''}
+                        ${order.status === 'preparing' ? `
+                            <button style="background: #48bb78; color: white;" onclick="updateOrderStatus(${order.id}, 'ready')">
+                                ✅ Mark as Ready
+                            </button>
+                        ` : ''}
+                        ${order.status === 'ready' ? `
+                            <button style="background: #9ca3af; color: white;" onclick="updateOrderStatus(${order.id}, 'completed')">
+                                🎉 Mark as Completed
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateOrderStatus(orderId, newStatus) {
+            const order = orders.find(o => o.id === orderId);
+            if (order) {
+                order.status = newStatus;
+                saveData();
+                updateKitchenView();
+                
+                // Haptic feedback
+                if (window.navigator.vibrate) {
+                    window.navigator.vibrate(50);
+                }
+            }
+        }
+
+        // Admin Functions
+        function adjustTableCount(change) {
+            tableCount = Math.max(1, Math.min(100, tableCount + change));
+            updateAdminDisplay();
+        }
+
+        function updateAdminDisplay() {
+            document.getElementById('table-count-display').textContent = tableCount;
+            document.getElementById('table-count-preview').textContent = tableCount;
+        }
+
+        function saveTableCount() {
+            saveData();
+            renderTableGrid();
+            alert(`✅ Table configuration saved! Diners will see ${tableCount} tables.`);
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+        }
+
+        function addMenuItem() {
+            const name = document.getElementById('item-name').value.trim();
+            const description = document.getElementById('item-description').value.trim();
+            const price = parseFloat(document.getElementById('item-price').value);
+            
+            if (!name || !description || !price || price <= 0) {
+                alert('Please fill in all fields with valid values');
+                return;
+            }
+            
+            const newItem = {
+                id: menuItems.length > 0 ? Math.max(...menuItems.map(i => i.id)) + 1 : 1,
+                name,
+                description,
+                price
+            };
+            
+            menuItems.push(newItem);
+            saveData();
+            
+            document.getElementById('item-name').value = '';
+            document.getElementById('item-description').value = '';
+            document.getElementById('item-price').value = '';
+            
+            updateAdminMenuList();
+            alert('✅ Menu item added!');
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+        }
+
+        function updateAdminMenuList() {
+            const listContainer = document.getElementById('admin-menu-list');
+            
+            if (menuItems.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <p>No menu items yet</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            listContainer.innerHTML = menuItems.map(item => `
+                <div class="menu-item">
+                    <div class="menu-item-info">
+                        <div class="menu-item-name">${item.name}</div>
+                        <div class="menu-item-description">${item.description}</div>
+                        <div class="menu-item-price">$${item.price.toFixed(2)}</div>
+                    </div>
+                    <button class="qty-btn" style="background: #ef4444;" onclick="deleteMenuItem(${item.id})">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteMenuItem(itemId) {
+            if (confirm('Delete this menu item?')) {
+                menuItems = menuItems.filter(i => i.id !== itemId);
+                saveData();
+                updateAdminMenuList();
+                
+                // Haptic feedback
+                if (window.navigator.vibrate) {
+                    window.navigator.vibrate(50);
+                }
+            }
+        }
+
+        function displayAppURL() {
+            const urlElement = document.getElementById('app-url');
+            urlElement.textContent = window.location.href;
+        }
+
+        function copyURL() {
+            const url = window.location.href;
+            
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    alert('✅ URL copied to clipboard!');
+                }).catch(() => {
+                    fallbackCopyURL(url);
+                });
+            } else {
+                fallbackCopyURL(url);
+            }
+            
+            // Haptic feedback
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+        }
+
+        function fallbackCopyURL(url) {
+            const textarea = document.createElement('textarea');
+            textarea.value = url;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                document.execCommand('copy');
+                alert('✅ URL copied to clipboard!');
+            } catch (err) {
+                alert('Could not copy URL. Please copy manually: ' + url);
+            }
+            
+            document.body.removeChild(textarea);
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            updateAdminMenuList();
+            updateAdminDisplay();
+            
+            // Prevent double-tap zoom on buttons
+            let lastTouchEnd = 0;
+            document.addEventListener('touchend', (event) => {
+                const now = Date.now();
+                if (now - lastTouchEnd <= 300) {
+                    event.preventDefault();
+                }
+                lastTouchEnd = now;
+            }, false);
+        });
+
+        // Handle visibility change for kitchen view
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && currentMode === 'kitchen') {
+                updateKitchenView();
+            }
+        });
+    </script>
+</body>
+</html>
